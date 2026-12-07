@@ -9,15 +9,22 @@ export function botError(status: number, code: string, message: string): Respons
     return Response.json({ error: { code, message } }, { status });
 }
 
+/** Removes whitespace and wrapping quotes that sneak in when a key is pasted into an env var. */
+function cleanKey(raw: string | null | undefined): string {
+    return (raw ?? "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+}
+
 /** Returns a 401 response unless the request carries `Authorization: Bearer <BOT_API_KEY>`. */
 export function requireBotKey(req: Request): Response | null {
-    const expected = process.env.BOT_API_KEY;
-    const got = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
-    if (
-        !expected ||
-        got.length !== expected.length ||
-        !timingSafeEqual(Buffer.from(got), Buffer.from(expected))
-    ) {
+    const expected = cleanKey(process.env.BOT_API_KEY);
+    if (!expected) {
+        // Safe to say: it tells the caller nothing about the key itself.
+        return botError(401, "unauthorized", "BOT_API_KEY is not set in this deployment");
+    }
+    const got = cleanKey(req.headers.get("authorization")?.replace(/^\s*Bearer\s+/i, ""));
+    const a = Buffer.from(got);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
         return botError(401, "unauthorized", "bad bot key");
     }
     return null;
