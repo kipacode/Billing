@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { markInvoicesPaid } from "@/lib/billing";
 
 export async function POST(request: Request) {
     try {
@@ -13,32 +14,7 @@ export async function POST(request: Request) {
 
         // Perform updates in a transaction to ensure data integrity
         await prisma.$transaction(async (tx) => {
-            for (const id of invoiceIds) {
-                // 1. Update Invoice
-                const invoice = await tx.invoice.update({
-                    where: { id },
-                    data: {
-                        status: "paid",
-                        paidDate: date,
-                    },
-                });
-
-                // 2. Create/Update Payment
-                await tx.payment.upsert({
-                    where: { invoiceId: id },
-                    update: {
-                        paidAt: date,
-                        amount: invoice.total,
-                        method: method || "cash",
-                    },
-                    create: {
-                        invoiceId: id,
-                        amount: invoice.total,
-                        paidAt: date,
-                        method: method || "cash",
-                    },
-                });
-            }
+            await markInvoicesPaid(tx, invoiceIds, date, method);
         });
 
         return NextResponse.json({ success: true, count: invoiceIds.length });

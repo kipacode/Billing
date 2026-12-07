@@ -33,6 +33,7 @@ import {
 import { MonthYearFilter } from "@/components/MonthYearFilter";
 import { toast } from "sonner";
 import { formatIDR } from "@/lib/formatCurrency";
+import { renderReceipt } from "@/lib/receipt";
 
 type InvoiceStatus = "paid" | "unpaid" | "overdue";
 
@@ -224,28 +225,11 @@ export default function InvoicesPage() {
         if (selectedInvoices.length === 0) return;
 
         const first = selectedInvoices[0];
-        
-        // Sort by billing date
-        const sorted = [...selectedInvoices].sort((a, b) => {
-            if (a.billingYear !== b.billingYear) return a.billingYear - b.billingYear;
-            return a.billingMonth - b.billingMonth;
+
+        const message = renderReceipt(receiptTemplate, selectedInvoices, {
+            name: first.customer?.name,
+            planName: first.customer?.plan?.name,
         });
-
-        const periods = sorted.map(inv => {
-            const date = new Date(inv.billingYear, inv.billingMonth - 1);
-            return date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
-        }).join(", ");
-
-        const totalAmount = selectedInvoices.reduce((sum, inv) => sum + inv.total, 0);
-        const planName = first.customer?.plan?.name || "Internet";
-        const planPrice = formatIDR(first.amount);
-
-        const message = receiptTemplate
-            .replace(/{{nama}}/g, first.customer?.name || "")
-            .replace(/{{total}}/g, formatIDR(totalAmount))
-            .replace(/{{bulan}}/g, periods)
-            .replace(/{{paket}}/g, planName)
-            .replace(/{{harga}}/g, planPrice);
 
         const w = first.customer?.whatsapp || "";
         const waUrl = `https://wa.me/${w.replace(/^0/, "62")}?text=${encodeURIComponent(message)}`;

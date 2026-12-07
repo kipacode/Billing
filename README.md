@@ -34,3 +34,22 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Telegram cashflow bot API
+
+Routes under `/api/bot/*` are used by the Telegram cashflow bot (kipacode/Cashflow-Assistant,
+spec in its `docs/anfielnet-api.md`). They skip the admin login and instead require
+`Authorization: Bearer <BOT_API_KEY>`. Set the same random value as `BOT_API_KEY` in Vercel and
+in the bot's environment; when `BOT_API_KEY` is unset every bot request gets `401`.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/bot/customers/search?q=` | find customers by name, address, area number or id |
+| `GET /api/bot/customers/:id/bills` | unpaid months (oldest first) and last paid month |
+| `POST /api/bot/customers/:id/pay` | pay one or more consecutive months in one payment |
+| `GET /api/bot/payments/:id/receipt` | WhatsApp receipt text from the Reminders page template |
+| `GET /api/bot/payments?from=&to=` | payments by date, web and bot (for later sync) |
+| `GET /api/bot/bills/summary?period=` | paid / unpaid invoice counts for a month |
+
+Bot payments are stored in `bot_payments` (one row per payment, with its idempotency key) and
+linked from each `payments` row through `bot_payment_id`; web payments leave it empty.
