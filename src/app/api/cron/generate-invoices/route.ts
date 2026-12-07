@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { invoiceNumberFor, newInvoiceData } from "@/lib/billing";
 
 /**
  * Generates invoices for all active customers for a given month/year.
@@ -20,10 +21,7 @@ async function generateMonthlyInvoices(month: number, year: number) {
     let skipped = 0;
 
     for (const customer of customers) {
-        const billingMonthStr = month.toString().padStart(2, "0");
-        const invoiceNumber = `INV-${year}-${billingMonthStr}-${customer.id
-            .toString()
-            .padStart(3, "0")}`;
+        const invoiceNumber = invoiceNumberFor(customer.id, month, year);
 
         // Skip if invoice already exists for this customer+period
         const existing = await prisma.invoice.findUnique({
@@ -35,23 +33,8 @@ async function generateMonthlyInvoices(month: number, year: number) {
             continue;
         }
 
-        const amount = customer.plan.price;
-        const discount = customer.discount;
-        const total = amount - discount;
-        const dueDate = new Date(year, month - 1, 20); // 20th of the month
-
         await prisma.invoice.create({
-            data: {
-                customerId: customer.id,
-                invoiceNumber,
-                billingMonth: month,
-                billingYear: year,
-                amount,
-                discount,
-                total,
-                status: "unpaid",
-                dueDate,
-            },
+            data: newInvoiceData(customer, month, year),
         });
         created++;
     }

@@ -44,8 +44,9 @@ model Customer {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  plan     Plan      @relation(fields: [planId], references: [id])
-  invoices Invoice[]
+  plan        Plan         @relation(fields: [planId], references: [id])
+  invoices    Invoice[]
+  botPayments BotPayment[]
 
   @@map("customers")
 }
@@ -80,10 +81,32 @@ model Payment {
   notes     String?
   paidAt    DateTime @map("paid_at")
   createdAt DateTime @default(now()) @map("created_at")
+  // Set only for payments recorded by the Telegram cashflow bot (null = web app).
+  botPaymentId Int? @map("bot_payment_id")
 
-  invoice Invoice @relation(fields: [invoiceId], references: [id])
+  invoice    Invoice     @relation(fields: [invoiceId], references: [id])
+  botPayment BotPayment? @relation(fields: [botPaymentId], references: [id])
 
+  @@index([botPaymentId])
   @@map("payments")
+}
+
+// One payment made through the Telegram cashflow bot. It can cover several
+// months, so it groups one Payment row per invoice.
+model BotPayment {
+  id             Int      @id @default(autoincrement())
+  idempotencyKey String   @unique @map("idempotency_key")
+  customerId     Int      @map("customer_id")
+  amount         Float
+  method         String
+  paidAt         DateTime @map("paid_at")
+  createdVia     String   @default("telegram_bot") @map("created_via")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  customer Customer  @relation(fields: [customerId], references: [id])
+  payments Payment[]
+
+  @@map("bot_payments")
 }
 
 model Operational {

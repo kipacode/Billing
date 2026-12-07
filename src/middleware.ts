@@ -42,5 +42,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
     // Apply middleware to all routes except the ones matching the regex
-    matcher: ['/((?!api/auth|api/cron|_next/static|_next/image|favicon.ico).*)'],
+    // api/bot is excluded: those routes check the shared BOT_API_KEY themselves.
+    matcher: ['/((?!api/auth|api/cron|api/bot|_next/static|_next/image|favicon.ico).*)'],
 };
